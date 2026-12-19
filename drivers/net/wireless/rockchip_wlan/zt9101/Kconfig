@@ -1,0 +1,8 @@
+config ZT9101
+	tristate "ZTop ZT9101 (XV20) USB Wi-Fi support"
+	depends on USB && CFG80211
+	help
+	  Vendor driver for the ZTop ZT9101 XV20 802.11n USB Wi-Fi chip
+	  (USB IDs 350b:9101 and 2310:9086). Needs zt9101/wifi.cfg and
+	  zt9101/ZT9101_fw_c1ab8ba.bin in /vendor/firmware/.
+	  Built as zt9101_ztopmac_usb.
