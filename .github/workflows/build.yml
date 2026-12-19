@@ -70,6 +70,10 @@ jobs:
             git init -q $EXT/$name
             git -C $EXT/$name fetch -q --depth 1 https://github.com/$repo.git $sha
             git -C $EXT/$name checkout -q FETCH_HEAD
+            SRC=$EXT/$name
+            if [ "$name" = zt9101 ]; then
+              SRC=$EXT/$name/ZT9101_android_V1.2.1800.20241115
+            fi
             case $name in
               8723bu)
                 sed -i 's/^EXTRA_CFLAGS += -DCONFIG_CONCURRENT_MODE/#&/' $EXT/$name/Makefile
@@ -78,8 +82,14 @@ jobs:
               8192eu|8733bu)
                 sed -i '/^MODULE_LICENSE("GPL");$/a MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);' $EXT/$name/os_dep/linux/os_intfs.c
                 ;;
+              zt9101)
+                # the driver opens its cfg and firmware itself: use Android paths
+                sed -i 's|^static char \*cfg = "./wifi.cfg";|static char *cfg = "/vendor/firmware/zt9101/wifi.cfg";|' $SRC/os/linux/hif/hif.c
+                sed -i '/^MODULE_LICENSE("GPL");$/i MODULE_FIRMWARE("zt9101/ZT9101_fw_c1ab8ba.bin");' $SRC/os/linux/hif/hif.c
+                sed -i 's|^fw=.*|fw=/vendor/firmware/zt9101/ZT9101_fw_c1ab8ba.bin|; /^fw1=/d' $SRC/wifi.cfg
+                ;;
             esac
-            make -C $EXT/$name CC="$KCC" KSRC=$OUT KVER=$KREL $extra -j$(nproc) modules
+            make -C $SRC CC="$KCC" KSRC=$OUT KVER=$KREL $extra -j$(nproc) modules
           done <<'LIST'
           8812au   morrownr/8812au-20210820           4722250273e4316daf9d8688e9916ea94c36a5ff
           8821cu   morrownr/8821cu-20210916           bda65aac150d2cde0df9603206eec23a6f3b77c4
@@ -88,6 +98,7 @@ jobs:
           8723bu   lwfinger/rtl8723bu                 af3a408d6399655b0db23c2c8720436ca725ca47
           8192eu   Mange/rtl8192eu-linux-driver       c629cc972a0d878c930d19c4a9309c27c1e61f92   CONFIG_PLATFORM_I386_PC=n CONFIG_PLATFORM_ARM_AARCH64=y CROSS_COMPILE=aarch64-linux-gnu-
           8733bu   ROCKNIX/RTL8733BU                  308919f005f439de433aac977f925bb57f59acf4
+          zt9101   yjun123/ZT9101_vendor_linux_driver ffcda8d3aa5680038c8c9840784a6db8da9fc2ba   ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CONFIG_ZT9101XV30_SUPPORT=n CONFIG_DRIVER_VER=1.2.1800.20241115 CONFIG_MODULE_IMPORT_NS=y
           LIST
 
       - name: Install modules
@@ -95,7 +106,7 @@ jobs:
           set -e
           make -C kernel O=$OUT INSTALL_MOD_PATH=$STAGE INSTALL_MOD_STRIP=1 modules_install
           mkdir -p $STAGE/lib/modules/$KREL/extra
-          for ko in $EXT/*/*.ko; do
+          for ko in $(find $EXT -name '*.ko'); do
             aarch64-linux-gnu-strip --strip-debug -o $STAGE/lib/modules/$KREL/extra/$(basename $ko) $ko
           done
           rm -f $STAGE/lib/modules/$KREL/build $STAGE/lib/modules/$KREL/source
@@ -109,6 +120,10 @@ jobs:
           cp $OUT/.config dist/config-$KREL-${{ matrix.flavour }}
           cp $OUT/System.map dist/System.map-$KREL-${{ matrix.flavour }}
           mv modules-$KREL-${{ matrix.flavour }}.tar.gz dist/
+          ZT=$EXT/zt9101/ZT9101_android_V1.2.1800.20241115
+          mkdir -p fw/zt9101
+          cp $ZT/fw/ZT9101_fw_c1ab8ba.bin $ZT/wifi.cfg fw/zt9101/
+          tar -C fw -czf dist/zt9101-firmware.tar.gz zt9101
           echo "$KREL" > dist/release-${{ matrix.flavour }}.txt
 
       - name: Upload artifacts
