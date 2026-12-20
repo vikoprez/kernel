@@ -111,6 +111,13 @@ jobs:
           done
           rm -f $STAGE/lib/modules/$KREL/build $STAGE/lib/modules/$KREL/source
           depmod -b $STAGE $KREL
+          echo "== out-of-tree modules found =="
+          find $EXT -name '*.ko' -print
+          echo "== installed in extra/ =="
+          ls -l $STAGE/lib/modules/$KREL/extra/
+          echo "== ZT9101 alias in modules.alias =="
+          grep -i 'zt9101' $STAGE/lib/modules/$KREL/modules.alias
+          test -f $STAGE/lib/modules/$KREL/extra/zt9101_ztopmac_usb.ko
           tar -C $STAGE -czf $GITHUB_WORKSPACE/modules-$KREL-${{ matrix.flavour }}.tar.gz lib
 
       - name: Collect artifacts
